@@ -385,82 +385,18 @@ volume, `soffice` in the app image, and email/password sign-in instead of
 emailed codes.
 
 **Deploy it as a Docker Compose resource** — that's the only shape that also
-runs the one-shot migration/seed step. In Coolify: *New Resource → Docker
-Compose*, point it at your fork of this repository, and use the following
-compose file. It builds the [`Dockerfile`](Dockerfile)'s `runner` and
-`migrator` stages rather than pulling the published `-demo` image, which has
-the public demo credentials baked into its client bundle.
-
-```yaml
-services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: app
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app"]
-      interval: 2s
-      timeout: 5s
-      retries: 30
-
-  # Runs `drizzle-kit push` and seeds the first account, then exits. Needs the
-  # devDependencies (drizzle-kit, tsx) that the runtime image doesn't carry.
-  migrate:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: migrator
-    environment: &app-env
-      LOCAL_MODE: "true"
-      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@db:5432/app
-      LOCAL_STORAGE_DIR: /data/blobs
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
-      BETTER_AUTH_URL: ${APP_URL}
-      LOCAL_AUTH_EMAIL: ${ADMIN_EMAIL}
-      LOCAL_AUTH_PASSWORD: ${ADMIN_PASSWORD}
-      LOCAL_AUTH_NAME: Admin
-    depends_on:
-      db:
-        condition: service_healthy
-
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: runner
-      args:
-        # NEXT_PUBLIC_* values are inlined into the client bundle at build
-        # time, so this has to be a build arg — a runtime env var alone would
-        # leave the sign-in page rendering the email-code form.
-        NEXT_PUBLIC_LOCAL_MODE: "true"
-        LOCAL_MODE: "true"
-    restart: unless-stopped
-    environment: *app-env
-    # Coolify's proxy reaches the container over the Docker network, so the
-    # port only needs exposing, not publishing on the host.
-    expose:
-      - "3000"
-    volumes:
-      - blob-data:/data/blobs
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-
-volumes:
-  db-data:
-  blob-data:
-```
+runs the one-shot migration/seed step. In Coolify: *New Resource*, pick this
+repository (or your fork), choose the *Docker Compose* build pack and set the
+compose file to [`docker-compose.coolify.yml`](docker-compose.coolify.yml). It
+builds the [`Dockerfile`](Dockerfile)'s `runner` and `migrator` stages rather
+than pulling the published `-demo` image, which has the public demo credentials
+baked into its client bundle.
 
 Then, in Coolify:
 
-- **Set the environment variables** the file interpolates —
-  `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET` (`openssl rand -base64 32`),
-  `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `APP_URL`. `APP_URL` must be the full
+- **Set the environment variables** `ADMIN_EMAIL` and `APP_URL`. Coolify
+  generates the rest: the admin password is `SERVICE_PASSWORD_ADMIN` on the
+  resource's Environment Variables page. `APP_URL` must be the full
   public origin with scheme and no trailing slash (`https://templates.example.com`);
   better-auth uses it as its `baseURL`, and sign-in fails with an origin
   mismatch if it disagrees with the domain Coolify serves.

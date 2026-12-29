@@ -1,0 +1,68 @@
+# Production-style deployment on Coolify — see README's "Deploying to Coolify".
+# Coolify generates and stores every SERVICE_PASSWORD_* value itself; APP_URL
+# and ADMIN_EMAIL have to be set on the resource.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: app
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Runs `drizzle-kit push` and seeds the first account, then exits. Needs the
+  # devDependencies (drizzle-kit, tsx) that the runtime image doesn't carry.
+  migrate:
+    restart: "no"
+    # Coolify-only key: an exited one-shot container must not mark the app unhealthy.
+    exclude_from_hc: true
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    environment: &app-env
+      LOCAL_MODE: "true"
+      DATABASE_URL: postgres://app:${SERVICE_PASSWORD_POSTGRES}@db:5432/app
+      LOCAL_STORAGE_DIR: /data/blobs
+      BETTER_AUTH_SECRET: ${SERVICE_PASSWORD_64_AUTH}
+      BETTER_AUTH_URL: ${APP_URL:?}
+      LOCAL_AUTH_EMAIL: ${ADMIN_EMAIL:?}
+      LOCAL_AUTH_PASSWORD: ${SERVICE_PASSWORD_ADMIN}
+      LOCAL_AUTH_NAME: Admin
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        # NEXT_PUBLIC_* values are inlined into the client bundle at build
+        # time, so this has to be a build arg — a runtime env var alone would
+        # leave the sign-in page rendering the email-code form.
+        NEXT_PUBLIC_LOCAL_MODE: "true"
+        LOCAL_MODE: "true"
+    restart: unless-stopped
+    environment: *app-env
+    # Coolify's proxy reaches the container over the Docker network, so the
+    # port only needs exposing, not publishing on the host.
+    expose:
+      - "3000"
+    volumes:
+      - blob-data:/data/blobs
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
+  blob-data:
