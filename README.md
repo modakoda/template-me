@@ -381,46 +381,51 @@ uses. That isn't only about avoiding cloud accounts: `createPdfSandbox()` in
 `LOCAL_MODE=true`, and the SDK authenticates through an OIDC token that exists
 only on Vercel. Off-platform, the in-image LibreOffice is the conversion path.
 
-So a Coolify deployment gets: Postgres in a container, uploads on a mounted
+So a Coolify deployment gets: its own Coolify Postgres, uploads on a mounted
 volume, `soffice` in the app image, and email/password sign-in instead of
 emailed codes.
 
-**Deploy it as a Docker Compose resource** — that's the only shape that also
-runs the one-shot migration/seed step. In Coolify: *New Resource*, pick this
-repository (or your fork), choose the *Docker Compose* build pack and set the
-compose file to [`docker-compose.coolify.yml`](docker-compose.coolify.yml). It
-builds the [`Dockerfile`](Dockerfile)'s `runner` and `migrator` stages rather
-than pulling the published `-demo` image, which has the public demo credentials
-baked into its client bundle.
+**Create two resources in the same environment**, no Docker Compose involved:
 
-Then, in Coolify:
+1. **A PostgreSQL 16 database.** Schedule its backups on its Backups page.
+2. **An application** from this repository (or your fork) with the *Dockerfile*
+   build pack, build target `coolify` and port 3000. That
+   [`Dockerfile`](Dockerfile) stage updates the database schema and creates the
+   first account each time it starts, then serves the app.
 
-- **Set the environment variables** `ADMIN_EMAIL` and `APP_URL`. Coolify
-  generates the rest: the admin password is `SERVICE_PASSWORD_ADMIN` on the
-  resource's Environment Variables page. `APP_URL` must be the full
-  public origin with scheme and no trailing slash (`https://templates.example.com`);
-  better-auth uses it as its `baseURL`, and sign-in fails with an origin
-  mismatch if it disagrees with the domain Coolify serves.
-- **Assign that domain** to the `app` service on port 3000, and let Coolify
-  terminate TLS. The app sends `Strict-Transport-Security` on every response
+Then, on the application:
+
+- **Set the environment variables:**
+
+  | Variable | Value |
+  | --- | --- |
+  | `LOCAL_MODE`, `NEXT_PUBLIC_LOCAL_MODE` | `true`, at build time and runtime |
+  | `DATABASE_URL` | The database's internal URL, runtime only |
+  | `BETTER_AUTH_SECRET` | A random string of 32+ characters, runtime only |
+  | `BETTER_AUTH_URL` | The full public origin with scheme and no trailing slash (`https://templates.example.com`), runtime only; sign-in fails with an origin mismatch if it disagrees with the domain Coolify serves |
+  | `LOCAL_STORAGE_DIR` | `/data/blobs` |
+  | `LOCAL_AUTH_EMAIL`, `LOCAL_AUTH_PASSWORD`, `LOCAL_AUTH_NAME` | The first account, runtime only |
+
+- **Mount a volume at `/data/blobs`.** It holds every uploaded `.docx` — without
+  it, templates survive exactly as long as the container does.
+- **Assign the domain** and let Coolify terminate TLS. The app sends
+  `Strict-Transport-Security` on every response
   ([next.config.ts](next.config.ts)), so serving it over plain HTTP on a real
   domain will cause trouble later.
 - **Deploy the `coolify` branch**, not `main`. The
   [E2E workflow](.github/workflows/e2e.yml) moves it to the latest `main` commit
   once the unit and E2E tests pass, so don't commit to it directly. For a deploy
   on each move, add the GitHub webhook from the resource's Webhooks page.
-- **Keep both volumes.** `blob-data` holds every uploaded `.docx` — without it,
-  templates survive exactly as long as the container does.
-- **Give it room.** LibreOffice is the memory-hungry part; ~1 GB for the `app`
-  container is a reasonable floor, and the image is large (a few hundred MB)
-  because it carries LibreOffice and its fonts.
+- **Give it room.** LibreOffice is the memory-hungry part; ~1 GB for the app is a
+  reasonable floor, and the image is large because it carries LibreOffice, its
+  fonts and the migration tools.
 
 A few consequences of `LOCAL_MODE` worth being explicit about:
 
 - **Sign-up is closed by default.** [`auth.ts`](src/lib/auth.ts) sets
   `disableSignUp` unless `LOCAL_ALLOW_SIGNUP=true`, so the instance has exactly
-  the one account the `migrate` service seeded. Setting `LOCAL_ALLOW_SIGNUP=true`
-  on the `app` service opens registration to anyone who can reach the URL —
+  the one account seeded at startup. Setting `LOCAL_ALLOW_SIGNUP=true`
+  opens registration to anyone who can reach the URL —
   reasonable on a private network, not on the open internet.
 - **Don't set `NEXT_PUBLIC_LOCAL_AUTH_EMAIL` / `NEXT_PUBLIC_LOCAL_AUTH_PASSWORD`.**
   They only pre-fill the sign-in form for the local demo, and being
@@ -428,18 +433,12 @@ A few consequences of `LOCAL_MODE` worth being explicit about:
   deployment that publishes your admin password.
 - **There's no email.** `RESEND_*` is unused in this mode, so there's no
   password reset or emailed code; the seeded account is the way in.
-- **Promote an admin** (for `/admin/dashboard`) by running the script in the
-  migrate image's container, with the same `DATABASE_URL`:
+- **Promote an admin** (for `/admin/dashboard`) in the
+  application's terminal:
 
   ```bash
-  npx tsx scripts/set-admin.ts someone@example.com
+  cd /migrate && npx tsx scripts/set-admin.ts someone@example.com
   ```
-
-If you'd rather deploy the prebuilt image than build from source, the same
-compose file works with `image: ghcr.io/mkazinauskas/template-me:latest-demo`
-and `:latest-migrator` in place of the two `build:` blocks — but see
-[Running with the prebuilt image](#running-with-the-prebuilt-image) for what
-those tags bake in, including the published demo password.
 
 ## LibreOffice sandbox snapshot
 

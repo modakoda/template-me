@@ -104,7 +104,7 @@ CMD ["sh", "-c", "npx drizzle-kit push --force && npx tsx scripts/seed-local-use
 # LibreOffice + fonts come from `base` — needed for LOCAL_MODE's docx->pdf
 # conversion (see src/lib/docx-to-pdf.ts), which shells out to `soffice`
 # instead of booting a Vercel Sandbox. See `base` for the font rationale.
-FROM base AS runner
+FROM base AS server
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/public ./public
@@ -114,3 +114,17 @@ COPY --from=builder /app/.next/static ./.next/static
 EXPOSE 3000
 ENV PORT=3000
 CMD ["node", "server.js"]
+
+# `server` that also runs the migrator's steps before it starts, for hosts that
+# run one container per app. See README's "Deploying to Coolify".
+FROM server AS coolify
+COPY --from=migrator /app /migrate
+# Docker sets HOSTNAME to the container ID and Next would bind only to that,
+# out of the health check's reach.
+ENV HOSTNAME=0.0.0.0
+HEALTHCHECK --interval=5s --timeout=5s --start-period=60s --retries=10 \
+  CMD curl -fsS -o /dev/null http://127.0.0.1:3000/sign-in
+CMD ["sh", "-c", "(cd /migrate && npx drizzle-kit push --force && npx tsx scripts/seed-local-user.ts) && exec node server.js"]
+
+# Last, because builds without a `target` publish the final stage.
+FROM server AS runner
