@@ -404,6 +404,10 @@ Then, in Coolify:
   terminate TLS. The app sends `Strict-Transport-Security` on every response
   ([next.config.ts](next.config.ts)), so serving it over plain HTTP on a real
   domain will cause trouble later.
+- **Deploy the `coolify` branch**, not `main`. The
+  [E2E workflow](.github/workflows/e2e.yml) moves it to the latest `main` commit
+  once the unit and E2E tests pass, so don't commit to it directly. For a deploy
+  on each move, add the GitHub webhook from the resource's Webhooks page.
 - **Keep both volumes.** `blob-data` holds every uploaded `.docx` — without it,
   templates survive exactly as long as the container does.
 - **Give it room.** LibreOffice is the memory-hungry part; ~1 GB for the `app`

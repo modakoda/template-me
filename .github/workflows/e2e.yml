@@ -24,6 +24,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # First, because they fail in seconds where the E2E stack takes minutes.
+      - name: Run unit tests
+        run: npm test
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
@@ -90,3 +94,24 @@ jobs:
       - name: Tear down the stack
         if: always()
         run: tilt down
+
+  # Coolify deploys the `coolify` branch, so a commit goes live there only once
+  # the tests above pass.
+  coolify:
+    name: Release to Coolify
+    needs: e2e
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      # Full history and no --force: git then refuses to move the branch
+      # backwards when an older run finishes after a newer one.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Move the coolify branch to this commit
+        run: git push origin HEAD:refs/heads/coolify
