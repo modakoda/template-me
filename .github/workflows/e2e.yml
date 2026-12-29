@@ -30,7 +30,9 @@ jobs:
       # .env.docker is gitignored (like every .env* file — see .gitignore and
       # README) since each developer creates their own locally. These are the
       # same non-secret, LOCAL_MODE-only dev values documented in
-      # docker-compose.yml, written out fresh for CI.
+      # docker-compose.yml, written out fresh for CI. LOCAL_ALLOW_SIGNUP is the
+      # exception: the specs register a new account per test (see
+      # signUpNewUser in e2e/helpers.ts).
       - name: Create .env.docker
         run: |
           cat > .env.docker <<'EOF'
@@ -42,6 +44,7 @@ jobs:
           LOCAL_AUTH_EMAIL=demo@example.com
           LOCAL_AUTH_PASSWORD=localpassword123
           LOCAL_AUTH_NAME=Local User
+          LOCAL_ALLOW_SIGNUP=true
           NEXT_PUBLIC_LOCAL_MODE=true
           NEXT_PUBLIC_LOCAL_AUTH_EMAIL=demo@example.com
           NEXT_PUBLIC_LOCAL_AUTH_PASSWORD=localpassword123

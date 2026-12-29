@@ -21,10 +21,10 @@ export const auth = betterAuth({
     // Enabling credential login also exposes `POST /api/auth/sign-up/email`,
     // which would let anyone who can reach a LOCAL_MODE deployment (the
     // published demo image included) register an account by raw HTTP request,
-    // even though the UI only ever offers the one seeded login. The web server
-    // never sets LOCAL_ALLOW_SIGNUP, so sign-up stays closed there; only
-    // scripts/seed-local-user.ts — a separate process, run once at startup —
-    // sets it to create that static account.
+    // even though the UI only ever offers the one seeded login. Sign-up
+    // stays closed unless LOCAL_ALLOW_SIGNUP is set, which only
+    // scripts/seed-local-user.ts (a separate process, to create that static
+    // account) and the E2E stack (.github/workflows/e2e.yml) do.
     disableSignUp: !env.LOCAL_ALLOW_SIGNUP,
   },
   // Only registered when both credentials are set, so a deployment without

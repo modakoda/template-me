@@ -174,7 +174,7 @@ Other commands:
 
 ```bash
 npm test           # Vitest unit + component tests
-npm run test:e2e   # Playwright end-to-end tests (needs `tilt up` running — see below)
+npm run test:e2e   # Playwright end-to-end tests (needs `tilt up` running with LOCAL_ALLOW_SIGNUP=true in .env.docker — see below)
 npm run lint       # ESLint
 npm run knip       # unused files, exports and dependencies
 ```

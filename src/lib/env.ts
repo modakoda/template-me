@@ -45,8 +45,8 @@ const serverObject = z.object({
   // --- deployment mode -----------------------------------------------------
   LOCAL_MODE: flag,
   /**
-   * Opens `POST /api/auth/sign-up/email`. Only ever set by
-   * scripts/seed-local-user.ts, in its own process — never by the web server
+   * Opens `POST /api/auth/sign-up/email`. Only set by
+   * scripts/seed-local-user.ts, in its own process, and by the E2E stack
    * (see src/lib/auth.ts).
    */
   LOCAL_ALLOW_SIGNUP: flag,
