@@ -14,6 +14,7 @@ jobs:
   build-runner:
     name: Build and push (runner)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -78,6 +79,7 @@ jobs:
   build-demo:
     name: Build and push (demo)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -146,6 +148,7 @@ jobs:
   build-migrator:
     name: Build and push (migrator)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write

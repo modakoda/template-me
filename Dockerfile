@@ -1,5 +1,5 @@
 # Shared base for every stage that runs docx->pdf conversion via a local
-# `soffice` binary (LOCAL_MODE): the `dev` stage (through `deps`) used by
+# `soffice` binary (LOCAL_MODE): the `dev` stage used by
 # docker-compose's `app`/`migrate` services, and the standalone `runner`.
 # Keeping the install here means dev and prod render PDFs with the exact same
 # LibreOffice + font set.
@@ -29,9 +29,16 @@ RUN apk add --no-cache libreoffice font-noto-cjk font-noto font-liberation font-
  && curl -sL "https://github.com/google/fonts/raw/main/ofl/caladea/Caladea-BoldItalic.ttf" -o /usr/share/fonts/caladea/Caladea-BoldItalic.ttf \
  && fc-cache -f /usr/share/fonts/caladea
 
-FROM base AS deps
+# Runs on the build machine's own architecture and installs packages for the
+# target one: `npm ci` under QEMU emulation crashes at random (illegal
+# instruction) and then hangs the publish job. --ignore-scripts because install
+# scripts would run for the wrong architecture; esbuild, the only package with
+# one that applies on Linux, works without it.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS deps
+WORKDIR /app
+ARG TARGETARCH
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts --os=linux --libc=musl --cpu="$(echo "$TARGETARCH" | sed s/amd64/x64/)"
 
 # Dev image for the `app` and `migrate` services in docker-compose.yml.
 # Unlike the `runner` stage below, this runs `next dev` directly instead of a
@@ -41,7 +48,8 @@ RUN npm ci
 # get the same dev server without the live-sync. It keeps devDependencies
 # (drizzle-kit, tsx) from the `deps` stage, so `migrate` reuses this same
 # image with a command override rather than needing its own build.
-FROM deps AS dev
+FROM base AS dev
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 EXPOSE 3000
 CMD ["npx", "next", "dev"]
