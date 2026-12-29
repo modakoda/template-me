@@ -10,9 +10,9 @@ One document at a time, or hundreds at once from a spreadsheet.
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Neon Postgres](https://img.shields.io/badge/Database-Neon_Postgres-00E599?logo=postgresql&logoColor=white)](https://neon.tech)
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed_on-Vercel-black?logo=vercel&logoColor=white)](https://vercel.com)
+[![Deployed on Coolify](https://img.shields.io/badge/Deployed_on-Coolify-6B16ED?logo=coolify&logoColor=white)](https://coolify.io)
 
-**[template-me.modakoda.eu](https://template-me.modakoda.eu/)**
+**[template-me.apps-01.modakoda.eu](https://template-me.apps-01.modakoda.eu/)**
 
 </div>
 
@@ -284,7 +284,8 @@ this local demo.
 
 ## Deploying to Vercel
 
-Vercel is the default target: it's the one environment where all four managed
+This project itself runs on [Coolify](#deploying-to-coolify), but Vercel is the
+easiest cloud target: it's the one environment where all four managed
 dependencies — Neon Postgres, Vercel Blob, Vercel Sandbox and Resend — are
 available without extra plumbing.
 
@@ -452,9 +453,8 @@ users' documents included.
 
 Which snapshot a deployment boots from depends on its Vercel Build Command:
 
-- **Custom Build Command (how this project's Vercel deployment is set up).**
-  It runs `npm run db:push && npm run build`, which skips `vercel-build`, so
-  deploys don't rebuild the snapshot. The app boots from the one named in
+- **Custom Build Command**, such as `npm run db:push && npm run build`. It
+  skips `vercel-build`, so deploys don't rebuild the snapshot. The app boots from the one named in
   `LIBREOFFICE_SANDBOX_SNAPSHOT_ID`. After changing `LO_VERSION` or `LO_DEPS`
   in [`libreoffice-deps.ts`](src/lib/libreoffice-deps.ts), build a new snapshot
   yourself (below), update the variable and redeploy.
